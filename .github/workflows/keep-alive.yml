@@ -1,0 +1,13 @@
+# Free database projects pause after a week without requests; this keeps the site signed-in ready.
+name: Keep alive
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    if: vars.DEPLOY_HOSTNAME != ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --max-time 60 "https://${{ vars.DEPLOY_HOSTNAME }}/api/auth/config"

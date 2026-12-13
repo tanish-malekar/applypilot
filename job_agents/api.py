@@ -47,11 +47,15 @@ def create_app(directory: Path | None = None, base_url: str | None = None):
         app.state.workflow = Workflow(
             directory, base_url, content_mode=os.environ.get("CONTENT_MODE", "deterministic")
         )
-        app.state.queue = JobQueue(connect())
-        app.state.relay = Relay(app.state.queue.redis)
+        try:
+            app.state.queue = JobQueue(connect())
+        except RuntimeError:
+            # Without Redis the sandbox still works; real applications are switched off.
+            app.state.queue = None
+        app.state.relay = app.state.queue and Relay(app.state.queue.redis)
         dispatcher = None
         # On Kubernetes a separate dispatcher starts worker Jobs; locally threads do the work.
-        if os.environ.get("EXECUTOR", "thread") == "thread":
+        if app.state.queue and os.environ.get("EXECUTOR", "thread") == "thread":
             dispatcher = Dispatcher(
                 app.state.queue,
                 ThreadExecutor(app.state.workflow, directory, app.state.queue),
@@ -216,6 +220,8 @@ def create_app(directory: Path | None = None, base_url: str | None = None):
     @app.post("/api/apply")
     def apply(body: ApplyRequest, request: Request):
         require_account(request)
+        if not request.app.state.queue:
+            raise HTTPException(503, "Real applications are not enabled on this server.")
         owner = request.state.visitor
         store = request.app.state.workflow.store
         saved = store.get_profile(owner)
@@ -309,7 +315,8 @@ def create_app(directory: Path | None = None, base_url: str | None = None):
     @app.get("/api/runs/{run_id}/takeover/frame")
     def takeover_frame(run_id: UUID, request: Request):
         require_owner(request, run_id)
-        frame = request.app.state.relay.get_frame(str(run_id))
+        relay = request.app.state.relay
+        frame = relay and relay.get_frame(str(run_id))
         if not frame:
             raise HTTPException(404, "No live view right now.")
         return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})

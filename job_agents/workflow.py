@@ -63,10 +63,20 @@ class Workflow:
         self.postgres_context = None
         if database_url:
             from langgraph.checkpoint.postgres import PostgresSaver
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
 
-            self.postgres_context = PostgresSaver.from_conn_string(database_url)
-            saver = self.postgres_context.__enter__()
-            saver.conn.execute("SET search_path TO applypilot")
+            # A pool replaces connections a long-running server finds closed by the provider.
+            self.postgres_context = ConnectionPool(
+                database_url,
+                min_size=1,
+                max_size=4,
+                kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+                configure=lambda conn: conn.execute("SET search_path TO applypilot"),
+                check=ConnectionPool.check_connection,
+                open=True,
+            )
+            saver = PostgresSaver(self.postgres_context)
             saver.setup()
             self.connection = None
         else:
@@ -80,7 +90,7 @@ class Workflow:
 
     def close(self):
         if self.postgres_context:
-            self.postgres_context.__exit__(None, None, None)
+            self.postgres_context.close()
         elif self.connection:
             self.connection.close()
 

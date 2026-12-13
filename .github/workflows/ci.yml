@@ -37,6 +37,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.lock
       - run: pip install --no-deps -e .
+      - run: pip install 'fakeredis>=2.26,<3'
       - run: ruff check .
       - run: pytest -q -m 'not browser'
       - run: python scripts/evaluate.py

@@ -66,6 +66,28 @@ class KubernetesExecutor:
                     "metadata": {"labels": {"app": "applypilot-worker"}},
                     "spec": {
                         "restartPolicy": "Never",
+                        # The kubelet creates a new user's directory as root; hand it to
+                        # the unprivileged browser user before the worker starts.
+                        "initContainers": [
+                            {
+                                "name": "own-profile",
+                                "image": self.image,
+                                "command": ["chown", "1000:1000", "/profile"],
+                                "securityContext": {
+                                    "runAsUser": 0,
+                                    "runAsNonRoot": False,
+                                    "allowPrivilegeEscalation": False,
+                                    "capabilities": {"drop": ["ALL"], "add": ["CHOWN"]},
+                                },
+                                "volumeMounts": [
+                                    {
+                                        "name": "profiles",
+                                        "mountPath": "/profile",
+                                        "subPath": worker.profile_name(task["owner"]),
+                                    }
+                                ],
+                            }
+                        ],
                         "automountServiceAccountToken": False,
                         "securityContext": {
                             "runAsNonRoot": True,

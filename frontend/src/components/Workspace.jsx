@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { imageBlob } from "../api.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,43 +15,9 @@ import {
   UserRound,
 } from "lucide-react";
 import Badge from "./Badge.jsx";
+import BrowserEvidence from "./BrowserEvidence.jsx";
+import LiveRun from "./LiveRun.jsx";
 import { pretty } from "../lib/ui.js";
-
-function BrowserEvidence({ path }) {
-  const [url, setUrl] = useState(""),
-    [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl;
-    imageBlob(path, controller.signal)
-      .then((blob) => {
-        if (!controller.signal.aborted) {
-          objectUrl = URL.createObjectURL(blob);
-          setUrl(objectUrl);
-        }
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) setError(err.message);
-      });
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [path]);
-  return error ? (
-    <p className="auth-error" role="alert">
-      {error}
-    </p>
-  ) : url ? (
-    <img
-      className="browser-evidence"
-      src={url}
-      alt="Application form filled and verified by the browser agent"
-    />
-  ) : (
-    <p className="evidence-loading">Loading browser evidence…</p>
-  );
-}
 
 function MissingFacts({ pending, onResume, busy }) {
   function submit(event) {
@@ -265,6 +229,8 @@ export default function Workspace({
             </span>
           </div>
         </div>
+      ) : run.engine === "ats" ? (
+        <LiveRun run={run} busy={busy} onResume={onResume} />
       ) : (
         <div className="run-content">
           <div className="run-heading">
@@ -500,8 +466,10 @@ export default function Workspace({
         </div>
       )}
       <div className="workspace-footer">
-        <ShieldCheck size={14} /> Human approval, every time. Submissions stay
-        in our sandbox.
+        <ShieldCheck size={14} />{" "}
+        {run?.engine === "ats"
+          ? "Sent to the employer only after every field checks out."
+          : "Sample roles stay in the sandbox, with your approval."}
       </div>
     </section>
   );

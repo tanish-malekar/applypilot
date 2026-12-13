@@ -1,0 +1,33 @@
+<!doctype html><title>Apply</title>
+<style>[role=option]{cursor:pointer}.menu{display:none}.menu.open{display:block}</style>
+<form id="f">
+ <div class="field-wrapper"><label for="first_name">First Name*</label><input id="first_name" aria-required="true"></div>
+ <div class="field-wrapper"><label for="last_name">Last Name*</label><input id="last_name" aria-required="true"></div>
+ <div class="field-wrapper"><label for="email">Email*</label><input id="email" type="email" aria-required="true"></div>
+ <div class="field-wrapper"><label for="phone">Phone*</label><input id="phone" type="tel" aria-required="true"></div>
+ <div class="field-wrapper"><label for="resume">Attach</label><input id="resume" type="file"></div>
+ <div class="field-wrapper"><label for="question_1">LinkedIn Profile</label><input id="question_1"></div>
+ <div class="field-wrapper"><label for="question_2">Why do you want to join Acme?*</label><textarea id="question_2" aria-required="true"></textarea></div>
+ <div class="select__container"><label class="select__label" for="question_3">Are you authorized to work in the country for which you applied?*</label>
+   <div class="select__control"><span class="select__single-value"></span><input id="question_3" role="combobox" aria-required="true"></div>
+   <div class="menu"><div role="option">Yes</div><div role="option">No</div></div></div>
+ <div class="select__container"><label class="select__label" for="gender">Gender</label>
+   <div class="select__control"><span class="select__single-value"></span><input id="gender" role="combobox"></div>
+   <div class="menu"><div role="option">Female</div><div role="option">Male</div><div role="option">Decline To Self Identify</div></div></div>
+ <button type="submit">Submit application</button>
+</form>
+<script>
+for (const input of document.querySelectorAll('[role=combobox]')) {
+  const box = input.closest('.select__container'), menu = box.querySelector('.menu');
+  input.addEventListener('click', () => menu.classList.add('open'));
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') menu.classList.remove('open'); });
+  menu.querySelectorAll('[role=option]').forEach(o => o.addEventListener('click', () => {
+    box.querySelector('.select__single-value').textContent = o.textContent;
+    input.value = ''; menu.classList.remove('open');
+  }));
+}
+document.getElementById('f').addEventListener('submit', e => {
+  e.preventDefault();
+  document.body.innerHTML = '<h1>Thank you for applying.</h1>';
+});
+</script>

@@ -32,6 +32,25 @@ export async function api(path, body) {
   return data;
 }
 
+export async function uploadResume(file) {
+  const token = await accessToken();
+  const response = await fetch("/api/profile/resume", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/pdf",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    body: file,
+    signal: AbortSignal.timeout(180000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data)
+    throw new Error(
+      typeof data?.detail === "string" ? data.detail : "Couldn’t read that resume.",
+    );
+  return data;
+}
+
 export async function imageBlob(path, signal) {
   const token = await accessToken();
   const response = await fetch(path, {

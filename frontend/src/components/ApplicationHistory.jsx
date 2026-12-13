@@ -51,21 +51,21 @@ export default function ApplicationHistory({ runs, onOpen, busy, filtered }) {
               <td>
                 <span
                   className={
-                    item.browser?.upload?.includes("resume.txt")
+                    item.browser?.upload?.length || item.fields?.length
                       ? "artifact-ready"
                       : "artifact-waiting"
                   }
                 >
-                  {item.browser?.upload?.includes("resume.txt") ? "Ready" : "—"}
+                  {item.browser?.upload?.length || item.fields?.length ? "Ready" : "—"}
                 </span>
               </td>
               <td>
                 <span
                   className={
-                    item.content ? "artifact-ready" : "artifact-waiting"
+                    item.content || item.cover_letter ? "artifact-ready" : "artifact-waiting"
                   }
                 >
-                  {item.content ? "Ready" : "—"}
+                  {item.content || item.cover_letter ? "Ready" : "—"}
                 </span>
               </td>
               <td>

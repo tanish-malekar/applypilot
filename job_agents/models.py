@@ -8,6 +8,19 @@ class Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class Position(Model):
+    title: str = ""
+    company: str = ""
+    dates: str = ""
+    bullets: list[str] = Field(default_factory=list)
+
+
+class Education(Model):
+    school: str = ""
+    degree: str = ""
+    dates: str = ""
+
+
 class Applicant(Model):
     id: str = Field(min_length=1, max_length=100)
     name: str = Field(min_length=1)
@@ -22,6 +35,14 @@ class Applicant(Model):
     skills: list[str] = Field(default_factory=list)
     accomplishments: list[str] = Field(default_factory=list)
     application_answers: dict[str, str] = Field(default_factory=dict)
+    phone: str | None = None
+    country: str | None = None
+    linkedin: str | None = None
+    github: str | None = None
+    website: str | None = None
+    current_company: str | None = None
+    experience: list[Position] = Field(default_factory=list)
+    education: list[Education] = Field(default_factory=list)
 
 
 class ProfileAnswers(Model):
@@ -48,6 +69,8 @@ class Job(Model):
     skills: list[str] = Field(default_factory=list)
     source: str = "fixture"
     source_url: str | None = None
+    board: str | None = None
+    external_id: str | None = None
     source_location: str | None = None
     extraction_notes: list[str] = Field(default_factory=list)
     requirement_evidence: dict[str, list[str]] = Field(default_factory=dict)
@@ -73,6 +96,21 @@ class Job(Model):
 class RunRequest(Model):
     applicant: Applicant
     job: Job
+
+
+class ApplyRequest(Model):
+    source: Literal["greenhouse", "lever", "ashby"]
+    board: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
+    external_id: str = Field(pattern=r"^[a-zA-Z0-9-]{1,80}$")
+
+
+class TakeoverInput(Model):
+    type: Literal["click", "text", "key", "scroll"]
+    x: float | None = Field(default=None, ge=0, le=1)
+    y: float | None = Field(default=None, ge=0, le=1)
+    text: str | None = Field(default=None, max_length=200)
+    key: Literal["Enter", "Tab", "Backspace", "Escape"] | None = None
+    dy: float | None = Field(default=None, ge=-800, le=800)
 
 
 class ReviewDecision(Model):

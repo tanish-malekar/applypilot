@@ -1,9 +1,9 @@
-"""One read-only job source: Greenhouse's public Job Board API."""
+"""Read-only job discovery from the public Greenhouse, Lever, and Ashby posting APIs."""
 
 import html
 import re
 from html.parser import HTMLParser
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 import httpx
 
@@ -122,6 +122,8 @@ def normalize(board: str, raw: dict) -> Job:
         requires_work_authorization=False,
         source="greenhouse",
         source_url=source_url,
+        board=board,
+        external_id=str(raw["id"]),
         source_location=raw.get("location", {}).get("name", "Unspecified"),
         requirement_evidence=evidence,
         extraction_notes=[
@@ -153,3 +155,151 @@ def fetch_jobs(board="arvaintelligence", query="", client=None):
     finally:
         if owns_client:
             client.close()
+
+
+ATS = ("greenhouse", "lever", "ashby")
+BOARD = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}")
+POSTING = re.compile(r"[a-zA-Z0-9-]{1,80}")
+
+
+def _job(
+    source: str, board: str, posting: str, title: str, description: str, location: str, url: str
+):
+    return Job(
+        id=f"{source}-{board}-{posting}",
+        title=title,
+        company=board,
+        description=description,
+        requires_work_authorization=False,
+        source=source,
+        source_url=url,
+        board=board,
+        external_id=posting,
+        source_location=location or "Unspecified",
+    )
+
+
+def _lever(board: str, raw: dict) -> Job:
+    text = " ".join(
+        [raw.get("descriptionPlain", "")]
+        + [
+            f"{item.get('text', '')} {plain_text(item.get('content', ''))}"
+            for item in raw.get("lists", [])
+        ]
+    )
+    return _job(
+        "lever",
+        board,
+        raw["id"],
+        raw["text"],
+        " ".join(text.split()),
+        raw.get("categories", {}).get("location", ""),
+        raw.get("hostedUrl"),
+    )
+
+
+def _ashby(board: str, raw: dict) -> Job:
+    return _job(
+        "ashby",
+        board,
+        raw["id"],
+        raw["title"],
+        raw.get("descriptionPlain", ""),
+        raw.get("location", ""),
+        raw.get("jobUrl"),
+    )
+
+
+def search(source="greenhouse", board="", query="", client=None, limit=50):
+    if source not in ATS:
+        raise ValueError("Source must be greenhouse, lever, or ashby.")
+    if source == "greenhouse":
+        return fetch_jobs(board, query, client)
+    if not BOARD.fullmatch(board):
+        raise ValueError("Invalid job board name.")
+    owns_client = client is None
+    client = client or httpx.Client(timeout=20, follow_redirects=False)
+    try:
+        if source == "lever":
+            response = client.get(
+                f"https://api.lever.co/v0/postings/{board}", params={"mode": "json"}
+            )
+            response.raise_for_status()
+            jobs = [_lever(board, raw) for raw in response.json()]
+        else:
+            response = client.get(f"https://api.ashbyhq.com/posting-api/job-board/{board}")
+            response.raise_for_status()
+            jobs = [_ashby(board, raw) for raw in response.json()["jobs"]]
+        terms = query.casefold().split()
+        jobs = [j for j in jobs if all(t in f"{j.title} {j.description}".casefold() for t in terms)]
+        return [j.model_dump(mode="json") for j in jobs[:limit]]
+    finally:
+        if owns_client:
+            client.close()
+
+
+def parse_job_url(url: str) -> tuple[str, str, str]:
+    """Turn a posting link into (source, board, posting id). Only known ATS hosts are accepted."""
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower()
+    parts = [p for p in parsed.path.split("/") if p]
+    query = dict(parse_qsl(parsed.query))
+    source = board = posting = None
+    if host.endswith("greenhouse.io"):
+        source = "greenhouse"
+        if "for" in query:
+            board, posting = query["for"], query.get("token")
+        elif len(parts) >= 3 and parts[1] == "jobs":
+            board, posting = parts[0], parts[2]
+    elif host == "jobs.lever.co" and len(parts) >= 2:
+        source, board, posting = "lever", parts[0], parts[1]
+    elif host == "jobs.ashbyhq.com" and len(parts) >= 2:
+        source, board, posting = "ashby", parts[0], parts[1]
+    if not (
+        parsed.scheme == "https"
+        and source
+        and board
+        and posting
+        and BOARD.fullmatch(board)
+        and POSTING.fullmatch(posting)
+    ):
+        raise ValueError("Paste a Greenhouse, Lever, or Ashby job posting link.")
+    return source, board, posting
+
+
+def job_from_url(url: str, client=None) -> dict:
+    return fetch_job(*parse_job_url(url), client=client)
+
+
+def fetch_job(source: str, board: str, posting: str, client=None) -> dict:
+    if source not in ATS or not BOARD.fullmatch(board) or not POSTING.fullmatch(posting):
+        raise ValueError("Unknown job posting.")
+    if source == "greenhouse":
+        owns_client = client is None
+        client = client or httpx.Client(timeout=20, follow_redirects=False)
+        try:
+            response = client.get(
+                f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{posting}"
+            )
+            response.raise_for_status()
+            return normalize(board, response.json()).model_dump(mode="json")
+        finally:
+            if owns_client:
+                client.close()
+    if source == "lever":
+        owns_client = client is None
+        client = client or httpx.Client(timeout=20, follow_redirects=False)
+        try:
+            response = client.get(
+                f"https://api.lever.co/v0/postings/{board}/{posting}", params={"mode": "json"}
+            )
+            response.raise_for_status()
+            return _lever(board, response.json()).model_dump(mode="json")
+        finally:
+            if owns_client:
+                client.close()
+    # Ashby has no single-posting endpoint, so look through the whole board.
+    for job in search(source, board, client=client, limit=None):
+        if job["external_id"] == posting:
+            return job
+    raise ValueError("That posting is no longer listed.")

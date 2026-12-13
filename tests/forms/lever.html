@@ -1,0 +1,25 @@
+<!doctype html><title>Apply</title>
+<form id="f">
+ <ul>
+  <li class="application-question"><label><div class="application-label">Resume/CV</div><input type="file" name="resume" id="resume-upload-input"></label></li>
+  <li class="application-question"><label><div class="application-label">Full name ✱</div><input type="text" name="name" required></label></li>
+  <li class="application-question"><label><div class="application-label">Email ✱</div><input type="email" name="email" required></label></li>
+  <li class="application-question"><label><div class="application-label">Phone ✱</div><input type="text" name="phone" required></label></li>
+  <li class="application-question"><label><div class="application-label">Current company</div><input type="text" name="org"></label></li>
+  <li class="application-question"><div class="application-label">Will you require visa sponsorship? ✱</div>
+     <ul><li><label><input type="radio" name="cards[a][field0]" value="Yes">Yes</label></li>
+         <li><label><input type="radio" name="cards[a][field0]" value="No">No</label></li></ul></li>
+  <li class="application-question"><div class="application-label">How did you hear about us? ✱</div>
+     <select name="cards[a][field1]" required><option value="">Select ...</option><option value="j">Job board</option><option value="f">Friend</option></select></li>
+ </ul>
+ <button type="submit">Submit application</button>
+</form>
+<div id="human" style="display:none"><iframe src="https://newassets.hcaptcha.com/captcha" style="width:300px;height:400px"></iframe></div>
+<script>
+let solved = !window.location.search.includes('captcha');
+document.getElementById('f').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!solved) { document.getElementById('human').style.display = 'block'; return; }
+  document.body.innerHTML = '<h1>Application submitted successfully!</h1>';
+});
+</script>

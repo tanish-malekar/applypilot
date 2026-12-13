@@ -16,22 +16,22 @@ export default function Landing({ navigate, user, demoMode, accountsReady }) {
     [
       Search,
       "Find your next opportunity",
-      "Browse live Greenhouse listings and inspect the original posting, all from one workspace.",
+      "Browse live Greenhouse, Lever, and Ashby roles, or paste a job link.",
     ],
     [
       Sparkles,
       "Prepare with a little help",
-      "Specialized agents check eligibility and assemble application content from your verified profile facts.",
+      "Agents tailor your resume to the role using only facts from your profile.",
     ],
     [
       FileCheck2,
-      "See the work, not just a promise",
-      "Review the filled form, uploaded text resume, grounding evidence, and browser screenshot.",
+      "Every field is checked",
+      "The form is read back field by field, and you can see a screenshot of what was sent.",
     ],
     [
       ShieldCheck,
-      "Keep the final decision",
-      "Resolve missing details, approve or reject each application, and follow its progress in your dashboard.",
+      "Ask once, remember always",
+      "You are asked only about questions the agents can’t answer, and they remember your reply.",
     ],
   ];
   return (
@@ -82,8 +82,8 @@ export default function Landing({ navigate, user, demoMode, accountsReady }) {
           </h1>
           <p>
             A calmer way to discover jobs, prepare grounded applications,
-            <br className="desktop-break" /> and review every step. Your agents
-            help. You make the final call.
+            <br className="desktop-break" /> and send them. You pick the job;
+            your agents do the typing.
           </p>
           <div className="landing-hero-actions">
             <button className="primary" onClick={() => navigate("/demo")}>
@@ -105,7 +105,7 @@ export default function Landing({ navigate, user, demoMode, accountsReady }) {
               <Check size={13} /> No login or details required for the demo
             </span>
             <span>
-              <Check size={13} /> Human approval built in
+              <Check size={13} /> You choose every job
             </span>
             <span>
               <Check size={13} /> Grounded in your facts
@@ -196,10 +196,10 @@ export default function Landing({ navigate, user, demoMode, accountsReady }) {
             <li>
               <span>03</span>
               <div>
-                <h3>Review, then decide</h3>
+                <h3>Apply and track</h3>
                 <p>
-                  Inspect the content and browser evidence before approving a
-                  sandbox submission.
+                  The agents fill and check the employer’s form, submit it, and
+                  keep the confirmation for you.
                 </p>
               </div>
             </li>
@@ -240,7 +240,7 @@ export default function Landing({ navigate, user, demoMode, accountsReady }) {
           ApplyPilot
         </a>
         <p>
-          Live job discovery. Reviewed preparation. Submissions stay in our
+          Live job discovery. Verified applications. Sample roles stay in our
           sandbox.
         </p>
         <button className="text-button" onClick={() => navigate("/privacy")}>

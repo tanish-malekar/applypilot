@@ -29,15 +29,16 @@ export default function JobCard({ job, onPrepare, disabled, index }) {
           {initials(job.company)}
         </span>
         <span className="job-source">
-          {job.source === "greenhouse" ? "Greenhouse" : "Sample role"}
+          {{ greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby" }[job.source] ||
+            "Sample role"}
         </span>
         <button
           className="apply-button"
           onClick={onPrepare}
           disabled={disabled}
-          aria-label={"Prepare application for " + job.title}
+          aria-label={(job.external_id ? "Apply to " : "Prepare application for ") + job.title}
         >
-          Prepare <ArrowUpRight size={14} />
+          {job.external_id ? "Apply" : "Prepare"} <ArrowUpRight size={14} />
         </button>
       </div>
     </article>

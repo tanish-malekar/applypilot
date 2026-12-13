@@ -42,18 +42,15 @@ export default function PrivacyPage({ navigate }) {
         <section>
           <h2>Application preparation</h2>
           <p>
-            The hosted AI workflow sends your name, education, experience,
-            skills, accomplishments, location, and relevant job description to
-            Groq to select supporting facts for application content. Email and
-            work-authorization fields are used by the application form and
-            eligibility checks. Avoid adding information that you do not want
+            To tailor your resume, read an uploaded resume, or answer form
+            questions, ApplyPilot sends the relevant profile details and job
+            description to Groq. Avoid adding information that you do not want
             processed for this purpose.
           </p>
           <p>
-            Render hosts the application service. When account storage is
-            enabled, Supabase PostgreSQL stores your profile and workflows,
-            including browser evidence. Authentication sessions are kept in your
-            browser by the Supabase client so you can return to your account.
+            Each account has its own browser profile, so cookies and site logins
+            are kept apart from other users. Profiles, histories, and screenshots
+            are stored on the application server and in Supabase PostgreSQL.
           </p>
         </section>
         <section>
@@ -66,12 +63,11 @@ export default function PrivacyPage({ navigate }) {
           </p>
         </section>
         <section>
-          <h2>Sandbox submissions</h2>
+          <h2>Submissions</h2>
           <p>
-            ApplyPilot discovers real job listings but prepares and submits
-            applications in its own sandbox. It does not send your application
-            to an employer. Your approval is required before a sandbox
-            submission.
+            When you choose Apply on a live Greenhouse, Lever, or Ashby role and
+            confirm, ApplyPilot submits your details and resume to that employer
+            under your name. Sample roles stay in a sandbox and are never sent.
           </p>
         </section>
         <section>

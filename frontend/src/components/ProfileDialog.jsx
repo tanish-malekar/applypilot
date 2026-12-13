@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { X, Check, ShieldCheck } from "lucide-react";
 import { profileFields } from "../lib/ui.js";
+import { uploadResume } from "../api.js";
+import History from "./History.jsx";
 
 export default function ProfileDialog({
   applicant,
@@ -15,6 +17,39 @@ export default function ProfileDialog({
   const [draft, setDraft] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState({ experience: [], education: [] });
+  const [importing, setImporting] = useState(false);
+  async function importResume(event) {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    setImporting(true);
+    setError("");
+    try {
+      const found = await uploadResume(file);
+      setDraft((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          profileFields
+            .filter(([key]) => found[key]?.length)
+            .map(([key, , type]) => [
+              key,
+              Array.isArray(found[key])
+                ? found[key].join(type === "skills" ? ", " : "\n")
+                : String(found[key]),
+            ]),
+        ),
+      }));
+      setHistory((current) => ({
+        experience: found.experience || current.experience,
+        education: found.education || current.education,
+      }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setImporting(false);
+    }
+  }
   useLayoutEffect(() => {
     if (open && applicant) {
       setDraft(
@@ -27,12 +62,23 @@ export default function ProfileDialog({
           ]),
         ),
       );
+      setHistory({
+        experience: applicant.experience || [],
+        education: applicant.education || [],
+      });
       if (!dialog.current.open) dialog.current.showModal();
     } else if (dialog.current?.open) dialog.current.close();
   }, [open, applicant]);
   async function save(event) {
     event.preventDefault();
-    const updated = { ...applicant };
+    const updated = {
+      ...applicant,
+      experience: history.experience.map((item) => ({
+        ...item,
+        bullets: item.bullets.map((line) => line.trim()).filter(Boolean),
+      })),
+      education: history.education,
+    };
     for (const [key, , type] of profileFields) {
       const value = String(draft[key] ?? "").trim();
       updated[key] =
@@ -92,6 +138,12 @@ export default function ProfileDialog({
           {error}
         </p>
       )}
+      {realAccount && (
+        <label className="resume-import">
+          {importing ? "Reading your resume…" : "Fill from a PDF resume"}
+          <input type="file" accept="application/pdf" onChange={importResume} disabled={importing} />
+        </label>
+      )}
       <form onSubmit={save}>
         <div className="profile-fields">
           {profileFields.map(([key, label, type]) => (
@@ -150,6 +202,7 @@ export default function ProfileDialog({
             </label>
           ))}
         </div>
+        <History history={history} setHistory={setHistory} />
         <details className="advanced">
           <summary>Explore the workflow</summary>
           <label className="checkbox-label">

@@ -1,0 +1,22 @@
+<!doctype html><title>Apply</title>
+<form id="f">
+ <div class="_fieldEntry_1"><label class="_heading_1" for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" required></div>
+ <div class="_fieldEntry_1"><label class="_heading_1" for="_systemfield_email">Email</label><input type="email" id="_systemfield_email" name="_systemfield_email" required></div>
+ <div class="_fieldEntry_1"><label class="_heading_1" for="_systemfield_resume">Resume</label><input type="file" id="_systemfield_resume"></div>
+ <div class="_fieldEntry_1"><label class="_heading_1 _required_1">Will you now or in the future require sponsorship?</label>
+   <div><button type="button">Yes</button><button type="button">No</button><input type="checkbox" name="q9" style="display:none"></div></div>
+ <fieldset class="_fieldEntry_1"><label class="ashby-application-form-question-title _required_1">What is your gender identity?</label>
+   <div><input type="radio" name="g" id="g0"><label for="g0">Woman</label></div>
+   <div><input type="radio" name="g" id="g1"><label for="g1">I prefer not to answer</label></div></fieldset>
+ <button type="submit">Submit Application</button>
+</form>
+<script>
+document.querySelectorAll('button[type=button]').forEach(b => b.addEventListener('click', () => {
+  b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('_active_1'));
+  b.classList.add('_active_1');
+}));
+document.getElementById('f').addEventListener('submit', e => {
+  e.preventDefault();
+  document.body.innerHTML = '<p>Your application has been successfully submitted.</p>';
+});
+</script>

@@ -1,0 +1,10 @@
+# One volume, one directory per user. Each worker Job mounts only its own user's directory.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: applypilot-profiles
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi

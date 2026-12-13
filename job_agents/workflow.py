@@ -63,10 +63,20 @@ class Workflow:
         self.postgres_context = None
         if database_url:
             from langgraph.checkpoint.postgres import PostgresSaver
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
 
-            self.postgres_context = PostgresSaver.from_conn_string(database_url)
-            saver = self.postgres_context.__enter__()
-            saver.conn.execute("SET search_path TO applypilot")
+            # A pool replaces connections a long-running server finds closed by the provider.
+            self.postgres_context = ConnectionPool(
+                database_url,
+                min_size=1,
+                max_size=4,
+                kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+                configure=lambda conn: conn.execute("SET search_path TO applypilot"),
+                check=ConnectionPool.check_connection,
+                open=True,
+            )
+            saver = PostgresSaver(self.postgres_context)
             saver.setup()
             self.connection = None
         else:
@@ -75,11 +85,12 @@ class Workflow:
             )
             saver = SqliteSaver(self.connection)
         self.lock = threading.RLock()
+        self.checkpointer = saver
         self.graph = self.build().compile(checkpointer=saver)
 
     def close(self):
         if self.postgres_context:
-            self.postgres_context.__exit__(None, None, None)
+            self.postgres_context.close()
         elif self.connection:
             self.connection.close()
 
@@ -209,7 +220,11 @@ class Workflow:
             )
             return {
                 "content": content.model_dump(mode="json"),
-                "trace": event("content", f"Resume Tailor prepared {content.mode} content from {len(content.fact_ids)} grounded facts."),
+                "trace": event(
+                    "content",
+                    f"Resume Tailor prepared {content.mode} content "
+                    f"from {len(content.fact_ids)} grounded facts.",
+                ),
             }
         except Exception as exc:
             return {"status": "failed", "trace": event("content", f"{type(exc).__name__}: {exc}")}
@@ -250,7 +265,10 @@ class Workflow:
                 Applicant.model_validate(state["applicant"]),
                 PreparedContent.model_validate(state["content"]),
             )
-            return {"browser": result, "trace": event("application", "Form Navigator filled the local sandbox form.")}
+            return {
+                "browser": result,
+                "trace": event("application", "Form Navigator filled the local sandbox form."),
+            }
         except Exception as exc:
             return {
                 "status": "failed",

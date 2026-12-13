@@ -199,7 +199,11 @@ export default function AuthShell() {
           onHome={() => navigate("/")}
         />
       ) : path === "/practice" && settings.demo_mode ? (
-        <App key="practice" onHome={() => navigate("/")} />
+        <App
+          key="practice"
+          localApply={Boolean(settings.local_apply)}
+          onHome={() => navigate("/")}
+        />
       ) : (
         <Landing
           navigate={navigate}

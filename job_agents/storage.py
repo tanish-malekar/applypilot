@@ -169,6 +169,31 @@ class Store:
                 ).fetchall()
         return [json.loads(row[0]) for row in rows]
 
+    def begin_attempt(self, run_id: str) -> bool:
+        """Claim the single submit click for a run. False means it was already clicked."""
+        with self.connect() as conn:
+            row = conn.execute(
+                "INSERT INTO submissions (run_id, payload) VALUES (?, ?) "
+                "ON CONFLICT(run_id) DO NOTHING RETURNING run_id",
+                ("ats:" + run_id, "{}"),
+            ).fetchone()
+        return row is not None
+
+    def clear_attempt(self, run_id: str):
+        """Only for a click the employer's form visibly rejected."""
+        with self.connect() as conn:
+            conn.execute("DELETE FROM submissions WHERE run_id=?", ("ats:" + run_id,))
+
+    def job_runs(self, session_id: str, job_id: str) -> list[dict]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT result FROM runs JOIN owners ON runs.id=owners.run_id "
+                "WHERE owners.session_id=?",
+                (session_id,),
+            ).fetchall()
+        runs = [json.loads(row[0]) for row in rows]
+        return [run for run in runs if run.get("job", {}).get("id") == job_id]
+
     def submit(self, run_id: str, payload: dict) -> dict:
         with self.connect() as conn:
             conn.execute(

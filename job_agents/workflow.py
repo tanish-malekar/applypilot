@@ -75,6 +75,7 @@ class Workflow:
             )
             saver = SqliteSaver(self.connection)
         self.lock = threading.RLock()
+        self.checkpointer = saver
         self.graph = self.build().compile(checkpointer=saver)
 
     def close(self):
@@ -209,7 +210,11 @@ class Workflow:
             )
             return {
                 "content": content.model_dump(mode="json"),
-                "trace": event("content", f"Resume Tailor prepared {content.mode} content from {len(content.fact_ids)} grounded facts."),
+                "trace": event(
+                    "content",
+                    f"Resume Tailor prepared {content.mode} content "
+                    f"from {len(content.fact_ids)} grounded facts.",
+                ),
             }
         except Exception as exc:
             return {"status": "failed", "trace": event("content", f"{type(exc).__name__}: {exc}")}
@@ -250,7 +255,10 @@ class Workflow:
                 Applicant.model_validate(state["applicant"]),
                 PreparedContent.model_validate(state["content"]),
             )
-            return {"browser": result, "trace": event("application", "Form Navigator filled the local sandbox form.")}
+            return {
+                "browser": result,
+                "trace": event("application", "Form Navigator filled the local sandbox form."),
+            }
         except Exception as exc:
             return {
                 "status": "failed",

@@ -54,7 +54,10 @@ def generate(applicant: Applicant, job: Job, mode: str = "deterministic") -> Pre
     rewrites = []
     if mode == "sft":
         from job_agents.tailor import configured_tailor
-        rewrites = configured_tailor().rewrite({"title": job.title, "description": job.description[:8000]}, selection_facts)
+
+        rewrites = configured_tailor().rewrite(
+            {"title": job.title, "description": job.description[:8000]}, selection_facts
+        )
         ids = [bullet.fact_id for bullet in rewrites]
     elif mode in {"ollama", "groq"}:
         from langchain_core.messages import HumanMessage, SystemMessage
@@ -105,6 +108,7 @@ def generate(applicant: Applicant, job: Job, mode: str = "deterministic") -> Pre
     resume, letter, answers = documents(applicant, job, facts, ids)
     if rewrites:
         from job_agents.tailor import rewrite_text
+
         resume = GroundedDocument(text=rewrite_text(applicant, rewrites), fact_ids=ids)
     return PreparedContent(
         rewrites=rewrites,
@@ -177,14 +181,24 @@ def verify_bundle(applicant, job, content):
         return errors
     expected = documents(applicant, job, fact_bank(applicant), content.fact_ids)
     if content.mode == "sft":
-        from job_agents.tailor import validate_rewrites, rewrite_text
+        from job_agents.tailor import rewrite_text, validate_rewrites
+
         try:
-            eligible_facts = {key: value for key, value in fact_bank(applicant).items()
-                             if key not in {"work_authorized", "needs_sponsorship", "has_clearance"}}
+            eligible_facts = {
+                key: value
+                for key, value in fact_bank(applicant).items()
+                if key not in {"work_authorized", "needs_sponsorship", "has_clearance"}
+            }
             validate_rewrites(content.rewrites, eligible_facts)
             if [b.fact_id for b in content.rewrites] != content.fact_ids:
                 errors.append("Rewrite evidence differs from selected facts.")
-            expected = (GroundedDocument(text=rewrite_text(applicant, content.rewrites), fact_ids=content.fact_ids), expected[1], expected[2])
+            expected = (
+                GroundedDocument(
+                    text=rewrite_text(applicant, content.rewrites), fact_ids=content.fact_ids
+                ),
+                expected[1],
+                expected[2],
+            )
         except ValueError as exc:
             errors.append(str(exc))
     elif content.rewrites:

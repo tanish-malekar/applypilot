@@ -3084,3 +3084,50 @@ dialog::backdrop {
     font-size: 8px;
   }
 }
+
+/* Live applications */
+.takeover-view {
+  width: 100%;
+  border: 1px solid #d8d6e4;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+.takeover .actions {
+  flex-wrap: wrap;
+}
+.filled-fields div {
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+}
+.filled-fields dt {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.filled-fields dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.input-request fieldset {
+  border: 1px solid #e3e1ee;
+  border-radius: 8px;
+}
+.input-request textarea {
+  width: 100%;
+}
+.source-panel form + form {
+  margin-top: 10px;
+}
+.source-panel select {
+  padding: 8px;
+}
+.resume-import {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-weight: 600;
+}
+.history-entry {
+  margin-bottom: 14px;
+}

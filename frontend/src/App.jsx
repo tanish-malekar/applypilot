@@ -51,13 +51,15 @@ function StudioDialog({ open, onClose, children }) {
   );
 }
 
-export default function App({ user, onSignOut, onHome }) {
+export default function App({ user, onSignOut, onHome, localApply }) {
   const [demo, setDemo] = useState(null);
   const [applicant, setApplicant] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [selected, setSelected] = useState("");
   const [source, setSource] = useState("sample");
   const [board, setBoard] = useState("arvaintelligence");
+  const [ats, setAts] = useState("greenhouse");
+  const [link, setLink] = useState("");
   const [query, setQuery] = useState("AI");
   const [run, setRun] = useState(null);
   const [runs, setRuns] = useState([]);
@@ -97,12 +99,32 @@ export default function App({ user, onSignOut, onHome }) {
     };
   }, []);
   const selectedJob = jobs.find((job) => job.id === selected);
+  // Queued applications advance on the server, so keep the open one and the list fresh.
+  const active = ["queued", "running", "needs_user"];
+  const watching =
+    active.includes(run?.status) || runs.some((item) => active.includes(item.status));
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(async () => {
+      try {
+        setRuns(await api("/api/runs"));
+        if (run?.engine === "ats" && active.includes(run.status)) {
+          const next = await api("/api/runs/" + run.run_id);
+          setRun((shown) => (shown?.run_id === next.run_id ? next : shown));
+        }
+      } catch {
+        // A missed poll is harmless; the next one retries.
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [watching, run?.run_id, run?.status]);
   const needsYou = (item) =>
     [
       "awaiting_review",
       "needs_information",
       "awaiting_information",
       "awaiting_facts",
+      "needs_user",
     ].includes(item.status);
   const reviews = runs.filter(needsYou).length;
   const match = (job) =>
@@ -142,6 +164,18 @@ export default function App({ user, onSignOut, onHome }) {
       );
       return;
     }
+    const real = ["greenhouse", "lever", "ashby"].includes(job.source);
+    if (real && !user && !localApply) {
+      setError("Sign in to apply to real jobs. Sample roles work without an account.");
+      return;
+    }
+    if (
+      real &&
+      !window.confirm(
+        `Apply to “${job.title}” at ${job.company} as ${applicant.name} <${applicant.email}>?\n\nThis sends a real application.`,
+      )
+    )
+      return;
     setSelected(job.id);
     setRun(null);
     setStudioOpen(true);
@@ -150,13 +184,19 @@ export default function App({ user, onSignOut, onHome }) {
     setFeedback("");
     try {
       await acceptRun(
-        await api("/api/runs", {
-          applicant: {
-            ...applicant,
-            ...(missing ? { work_authorized: null } : {}),
-          },
-          job,
-        }),
+        real
+          ? await api("/api/apply", {
+              source: job.source,
+              board: job.board,
+              external_id: job.external_id,
+            })
+          : await api("/api/runs", {
+              applicant: {
+                ...applicant,
+                ...(missing ? { work_authorized: null } : {}),
+              },
+              job,
+            }),
       );
     } catch (err) {
       setError(err.message);
@@ -184,18 +224,38 @@ export default function App({ user, onSignOut, onHome }) {
     setFeedback("");
     try {
       const data = await api(
-        "/api/jobs?board=" +
+        "/api/jobs?source=" +
+          ats +
+          "&board=" +
           encodeURIComponent(board.trim()) +
           "&query=" +
           encodeURIComponent(query.trim()),
       );
       setJobs(data.jobs);
       setSelected(data.jobs[0]?.id || "");
-      setSource("greenhouse");
+      setSource("live");
       setFilter("");
       setFeedback(
         data.jobs.length + " live opportunities from " + data.board + ".",
       );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSearching(false);
+    }
+  }
+  async function addLink(event) {
+    event.preventDefault();
+    if (searching || busy || !link.trim()) return;
+    setSearching(true);
+    setError("");
+    try {
+      const job = await api("/api/jobs/from-url?url=" + encodeURIComponent(link.trim()));
+      setJobs([job]);
+      setSelected(job.id);
+      setSource("live");
+      setFilter("");
+      setLink("");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -300,7 +360,7 @@ export default function App({ user, onSignOut, onHome }) {
             </button>
           )}
           <div className="sandbox-label">
-            <span /> Sandbox workspace
+            <span /> {user ? "Your workspace" : "Sandbox workspace"}
           </div>
           <button
             className="support-card"
@@ -372,10 +432,11 @@ export default function App({ user, onSignOut, onHome }) {
               <div>
                 <h2>A little help with your next move.</h2>
                 <p>
-                  Choose a sample role or browse a Greenhouse job board. Your
-                  agents check your profile, prepare a fact-grounded statement,
-                  and fill a sandbox application. Review the evidence before
-                  approving. Employer applications are not submitted.
+                  Save your profile, then pick a live role from Greenhouse,
+                  Lever, or Ashby. Your agents tailor your resume, fill the real
+                  form, check every field, and submit it. They stop to ask you
+                  only about something they don’t know, or a human check. Sample
+                  roles stay in a sandbox.
                 </p>
                 <a
                   className="text-link"
@@ -406,9 +467,9 @@ export default function App({ user, onSignOut, onHome }) {
                   <br />A little less busywork.
                 </h2>
                 <p>
-                  Find an opportunity. Let your agents prepare the details.
+                  Find an opportunity. Your agents tailor, fill, and check it.
                   <br />
-                  You stay in control of every application.
+                  They ask you only what they don’t know.
                 </p>
                 <button className="hero-button" onClick={() => setView("jobs")}>
                   Explore opportunities <ArrowRight size={17} />
@@ -433,7 +494,7 @@ export default function App({ user, onSignOut, onHome }) {
                 </div>
                 <div className="hero-stamp">
                   <ShieldCheck size={17} />
-                  You make the final call
+                  You pick every job
                 </div>
                 <div className="hero-plane">
                   <Send size={31} strokeWidth={1.4} />
@@ -484,7 +545,7 @@ export default function App({ user, onSignOut, onHome }) {
                   <span className="section-caption">
                     {source === "sample"
                       ? "Sample roles · explore the complete workflow"
-                      : "Live roles from Greenhouse · sandbox preparation"}
+                      : "Live roles · applying sends a real application"}
                   </span>
                 </div>
                 <button
@@ -509,7 +570,15 @@ export default function App({ user, onSignOut, onHome }) {
                   </div>
                   <form onSubmit={search}>
                     <label>
-                      Greenhouse board
+                      Job board
+                      <select value={ats} onChange={(event) => setAts(event.target.value)}>
+                        <option value="greenhouse">Greenhouse</option>
+                        <option value="lever">Lever</option>
+                        <option value="ashby">Ashby</option>
+                      </select>
+                    </label>
+                    <label>
+                      Company board name
                       <input
                         value={board}
                         onChange={(event) => setBoard(event.target.value)}
@@ -537,6 +606,20 @@ export default function App({ user, onSignOut, onHome }) {
                       Search jobs
                     </button>
                   </form>
+                  <form onSubmit={addLink}>
+                    <label>
+                      Or paste a job link
+                      <input
+                        type="url"
+                        value={link}
+                        onChange={(event) => setLink(event.target.value)}
+                        placeholder="https://jobs.lever.co/company/…"
+                      />
+                    </label>
+                    <button className="primary" disabled={busy || searching}>
+                      Load job
+                    </button>
+                  </form>
                 </div>
               )}
               <div className="jobs-grid">
@@ -562,7 +645,7 @@ export default function App({ user, onSignOut, onHome }) {
                 <div className="empty-state">
                   <Search size={25} />
                   <b>No opportunities found</b>
-                  <p>Try another title, company, or Greenhouse board.</p>
+                  <p>Try another title, company, or job board.</p>
                 </div>
               )}
             </section>
@@ -615,9 +698,9 @@ export default function App({ user, onSignOut, onHome }) {
           )}
           <footer className="page-footer">
             <span>
-              <ShieldCheck size={14} /> Prepared by agents. Approved by you.
+              <ShieldCheck size={14} /> Every field checked before it is sent.
             </span>
-            <span>Submissions stay in the sandbox.</span>
+            <span>Sample roles stay in the sandbox.</span>
           </footer>
         </main>
       </div>

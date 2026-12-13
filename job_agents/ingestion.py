@@ -210,7 +210,7 @@ def _ashby(board: str, raw: dict) -> Job:
     )
 
 
-def search(source="greenhouse", board="", query="", client=None):
+def search(source="greenhouse", board="", query="", client=None, limit=50):
     if source not in ATS:
         raise ValueError("Source must be greenhouse, lever, or ashby.")
     if source == "greenhouse":
@@ -232,7 +232,7 @@ def search(source="greenhouse", board="", query="", client=None):
             jobs = [_ashby(board, raw) for raw in response.json()["jobs"]]
         terms = query.casefold().split()
         jobs = [j for j in jobs if all(t in f"{j.title} {j.description}".casefold() for t in terms)]
-        return [j.model_dump(mode="json") for j in jobs[:50]]
+        return [j.model_dump(mode="json") for j in jobs[:limit]]
     finally:
         if owns_client:
             client.close()
@@ -286,7 +286,20 @@ def fetch_job(source: str, board: str, posting: str, client=None) -> dict:
         finally:
             if owns_client:
                 client.close()
-    for job in search(source, board, client=client):
+    if source == "lever":
+        owns_client = client is None
+        client = client or httpx.Client(timeout=20, follow_redirects=False)
+        try:
+            response = client.get(
+                f"https://api.lever.co/v0/postings/{board}/{posting}", params={"mode": "json"}
+            )
+            response.raise_for_status()
+            return _lever(board, response.json()).model_dump(mode="json")
+        finally:
+            if owns_client:
+                client.close()
+    # Ashby has no single-posting endpoint, so look through the whole board.
+    for job in search(source, board, client=client, limit=None):
         if job["external_id"] == posting:
             return job
     raise ValueError("That posting is no longer listed.")

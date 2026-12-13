@@ -143,7 +143,8 @@ def create_app(directory: Path | None = None, base_url: str | None = None):
 
     @app.get("/api/auth/config")
     async def auth_config():
-        return await accounts.public_config()
+        config = await accounts.public_config()
+        return config | {"local_apply": os.environ.get("ALLOW_LOCAL_APPLY") == "1"}
 
     @app.get("/api/me")
     def me(request: Request):
